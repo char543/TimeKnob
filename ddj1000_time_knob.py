@@ -15,6 +15,8 @@ of the time in ms. A single click is always exactly 1 ms.
     ddj1000_time_knob.py --jitter 4   ignore movements smaller than this (of 16383)
     ddj1000_time_knob.py --wake 80    movement needed to take over (of 16383)
     ddj1000_time_knob.py --list       show the MIDI ports
+    ddj1000_time_knob.py --learn      ping rekordbox for 20 s so its MIDI LEARN
+                                      can pick up the TimeKnob code
 """
 import sys
 import time
@@ -37,6 +39,7 @@ HOME = 10                                        # groups that reach an end stop
 SETTLE = 2                                       # extra groups against an end stop
 WAKE = 80                                        # movement needed to take over (of 16383)
 JITTER = 4
+LEARN_SECONDS = 20
 
 
 def group_ms(now, n, up):
@@ -196,6 +199,23 @@ def main():
     def send(value):
         out.send(mido.Message("control_change", channel=OUT_CH,
                               control=OUT_CC, value=value))
+
+    if "--learn" in sys.argv:
+        print(f"\nIn rekordbox's MIDI window, select FX1 Adjust Time on {OUT_PORT}"
+              f" and turn LEARN on. Pinging for {LEARN_SECONDS} s.")
+        try:
+            for left in range(LEARN_SECONDS, 0, -1):
+                print(f"\r{left:2d} s left ", end="", flush=True)
+                send(UP)                     # one click up and one down: the time
+                time.sleep(SPACE)            # ends where it started
+                send(DOWN)
+                time.sleep(1 - SPACE)
+            print("\rDone. Close the MIDI window to save, then run without --learn.")
+        except KeyboardInterrupt:
+            print("\nStopped.")
+        finally:
+            out.close()
+        return
 
     try:
         knob = TimeKnob(send, top)

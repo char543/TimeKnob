@@ -26,36 +26,25 @@ Don't rename the IAC Driver itself or its existing ports (Bus 1 and so on).
 Other music apps, such as Ableton, find those ports by name. Apps will see the
 new port as **IAC Driver TimeKnob**.
 
-### 2. Tell rekordbox what the port controls
+### 2. Map it in rekordbox
 
-Create this file (quit rekordbox first):
+In rekordbox's **PERFORMANCE** mode, click the **MIDI** button at the top right
+to open the MIDI settings window.
 
-`~/Library/Application Support/Pioneer/rekordbox6/MidiMappings/IAC Driver TimeKnob.midi.csv`
+1. **Free up SAMPLER VOL.** Choose the **DDJ-1000**, select **Sampler Volume**
+   (MIDI in `B603`) and click **DELETE**. The knob then stops changing the
+   sampler volume.
+2. **Map the TimeKnob port.** Choose **IAC Driver TimeKnob**, click **ADD** on
+   the tab with the FX functions and pick **FX1 Adjust Time**. Then, in a
+   terminal, run the script with `--learn` (see step 3 for the full command).
+   It pings rekordbox for 20 s. Within that time, select the FX1 Adjust Time
+   row and turn **LEARN** on, and rekordbox picks up the code. You can also
+   click the row's MIDI in cell and type `B01E` instead.
+3. Close the window. rekordbox saves the mapping when it closes.
 
-```
-@file,1,IAC Driver TimeKnob
-FX1AdjustTime,,Rotary,B01E,,,,,,,,,,,
-```
+To control FX2 instead, pick **FX2 Adjust Time**.
 
-The folder is called `rekordbox6` in rekordbox 7 too. The file name has to
-match the port name rekordbox sees: `IAC Driver TimeKnob`.
-
-You can also make the same entry in rekordbox's MIDI settings window: device
-**IAC Driver TimeKnob**, function **FX1 Adjust Time**, type **Rotary**, MIDI in
-`B01E`. To control FX2 instead, use `FX2AdjustTime`.
-
-### 3. Optional: stop SAMPLER VOL changing the sampler volume
-
-The knob still changes the sampler volume as well. To turn that off, create
-`~/Library/Application Support/Pioneer/rekordbox6/MidiMappings/DDJ-1000.midi.csv`
-(or add the line to it if it exists):
-
-```
-@file,1,DDJ-1000
-NoFunction,,KnobSliderHiRes,B603,,,,,,,,,,,Sampler Volume
-```
-
-### 4. Install Python's MIDI libraries and run
+### 3. Install Python's MIDI libraries and run
 
 The script needs two Python packages: `mido` and `python-rtmidi`. The easiest
 way is [uv](https://docs.astral.sh/uv/), which fetches them for you each run:
@@ -101,6 +90,7 @@ Leave it running while you play. Ctrl+C stops it.
 ```
 --max 1000    ceiling at 1000 ms instead of 4 s (above 10, up to 4000)
 --list        show the MIDI ports the script can see
+--learn       ping rekordbox for 20 s so its MIDI LEARN can pick up the code
 ```
 
 Two more exist for fine-tuning how the knob responds. The defaults work, so
@@ -121,8 +111,8 @@ leave them unless the knob feels wrong:
   failed. Check that only one port has `TimeKnob` in its name, because the script
   uses the first one it finds.
 - **The port check passes but the time doesn't move**: rekordbox isn't using
-  the mapping. Check that the file name in step 2 matches the port name exactly,
-  then restart rekordbox.
+  the mapping. Open the MIDI settings window and check that **IAC Driver
+  TimeKnob** has FX1 Adjust Time on `B01E`.
 
 ## How it works
 
