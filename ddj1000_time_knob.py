@@ -27,8 +27,13 @@ BOTTOM_MS, TOP_MS = 10, 4000                     # rekordbox's echo time range
 
 KNOB_CH, KNOB_MSB, KNOB_LSB = 6, 0x03, 0x23      # B6 03 / B6 23
 FX_CH = 4                                        # 94 xx
+FX_SELECT = range(0x20, 0x2E)                    # BEAT FX SELECT positions 1-14
 # BEAT < >, SHIFT+BEAT < >, and the 14 BEAT FX SELECT positions
-RESYNC_NOTES = {0x4A, 0x4B, 0x66, 0x6B} | set(range(0x20, 0x2E))
+RESYNC_NOTES = {0x4A, 0x4B, 0x66, 0x6B} | set(FX_SELECT)
+# Effects at the first BEAT FX SELECT positions, as rekordbox shows them
+FX_NAMES = {0x20: "LOW CUT ECHO", 0x21: "ECHO", 0x22: "MT DELAY", 0x23: "SPIRAL"}
+# Knob ceiling in ms per position. The rest use 4 s, or --max
+FX_TOP = {0x21: 50}
 OUT_CH, OUT_CC = 0, 30                           # B0 1E
 UP, DOWN = 1, 63                                 # one click each way in rekordbox
 GAP = 0.001                                      # main loop period, seconds
@@ -73,7 +78,8 @@ class TimeKnob:
     """Call handle() for each message and tick() every GAP seconds."""
 
     def __init__(self, send, top):
-        self.send, self.top = send, top
+        self.send, self.top, self.default_top = send, top, top
+        self.fx = None           # BEAT FX SELECT position; None until it moves
         self.msb = self.lsb = 0
         self.has_lsb = False
         self.pos = self.pending = None
@@ -93,6 +99,9 @@ class TimeKnob:
                 self.pending = self.msb << 7 | self.lsb
         elif (m.type == "note_on" and m.velocity and m.channel == FX_CH
               and m.note in RESYNC_NOTES):
+            if m.note in FX_SELECT:
+                self.fx = m.note
+                self.top = FX_TOP.get(m.note, self.default_top)
             self.now = self.goal = self.pending = None   # hand back to rekordbox
             self.push = 0
 
@@ -221,11 +230,16 @@ def main():
         knob = TimeKnob(send, top)
         print(f"\nRunning: {BOTTOM_MS} to {top:.0f} ms, jitter {JITTER:g}, wake {WAKE:g}."
               " Turn SAMPLER VOL. Ctrl+C to stop.")
-        shown = None
+        print("Turn BEAT FX SELECT once so the script knows the effect.")
+        shown, fx = None, None
         with mido.open_input(in_name) as port:
             while True:
                 for m in port.iter_pending():
                     knob.handle(m)
+                if knob.fx != fx:
+                    fx = knob.fx
+                    name = FX_NAMES.get(fx, f"BEAT FX {fx - 0x1F}")
+                    print(f"\n{name}: {BOTTOM_MS} to {knob.top:.0f} ms")
                 knob.tick()
                 if knob.now is not None and not knob.push and knob.now != shown:
                     shown = knob.now

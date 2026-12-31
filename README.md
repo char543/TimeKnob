@@ -85,6 +85,19 @@ Leave it running while you play. Ctrl+C stops it.
 - Above 1 s rekordbox only shows 0.01 s steps, so up there the time moves in
   10 ms steps.
 
+## A range for each effect
+
+The knob's range follows the BEAT FX SELECT knob. With **ECHO** selected the
+knob covers 10–50 ms, and every other effect uses the full 10 ms – 4 s (or
+`--max`). The script prints the effect and its range each time you change it.
+Turn BEAT FX SELECT once after starting the script so it knows which effect is
+selected.
+
+To change a range, edit `FX_TOP` near the top of `ddj1000_time_knob.py`. It is
+keyed by the MIDI note of the BEAT FX SELECT position: `0x20` is position 1
+(LOW CUT ECHO), `0x21` ECHO, `0x22` MT DELAY, `0x23` SPIRAL, up to `0x2D` for
+position 14.
+
 ## Options
 
 ```
