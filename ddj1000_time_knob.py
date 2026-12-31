@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""
+DDJ-1000 TIME knob for rekordbox Beat FX, using SAMPLER VOL (B603).
+
+The knob covers rekordbox's echo time range: fully left = 10 ms (the floor),
+fully right = 4 s (the ceiling) or --max, evenly in between.
+
+rekordbox's FX1 Adjust Time speeds up clicks that arrive less than 10 ms apart,
+so the ms a click is worth depends on how fast they come. This script sends
+clicks in groups whose size in ms has been measured, 15 ms apart, and keeps count
+of the time in ms. A single click is always exactly 1 ms.
+
+    ddj1000_time_knob.py              run
+    ddj1000_time_knob.py --max 1000   ceiling at 1000 ms instead of 4 s
+    ddj1000_time_knob.py --jitter 4   ignore movements smaller than this (of 16383)
+    ddj1000_time_knob.py --wake 80    movement needed to take over (of 16383)
+    ddj1000_time_knob.py --list       show the MIDI ports
+"""
+import sys
+import time
+
+IN_PORT = "DDJ-1000"
+OUT_PORT = "TimeKnob"
+BOTTOM_MS, TOP_MS = 10, 4000                     # rekordbox's echo time range
+
+KNOB_CH, KNOB_MSB, KNOB_LSB = 6, 0x03, 0x23      # B6 03 / B6 23
+FX_CH = 4                                        # 94 xx
+# BEAT < >, SHIFT+BEAT < >, and the 14 BEAT FX SELECT positions
+RESYNC_NOTES = {0x4A, 0x4B, 0x66, 0x6B} | set(range(0x20, 0x2E))
+OUT_CH, OUT_CC = 0, 30                           # B0 1E
+UP, DOWN = 1, 63                                 # one click each way in rekordbox
+GAP = 0.001                                      # main loop period, seconds
+SPACE = 0.015                                    # seconds between groups (under 10 ms
+                                                 # and rekordbox merges them)
+GROUP_MAX = 32                                   # biggest group measured
+HOME = 10                                        # groups that reach an end stop from anywhere
+SETTLE = 2                                       # extra groups against an end stop
+WAKE = 80                                        # movement needed to take over (of 16383)
+JITTER = 4
+
+
+def group_ms(now, n, up):
+    """ms that n back-to-back clicks move rekordbox from `now`, or None if unknown.
+
+    Measured: up to 100 ms 6 per click (2 clicks = 4, 3 = 12), 101-1000 ms 10 per
+    click (2 = 4, 3 = 24), above 1000 ms 61 per click (2 = 4, 3 = 63). Always 1
+    for one click. Where the group starts sets the size, both ways, even through
+    100 ms and 1 s: 64 clicks up from 910 gave 1550, 8 down from 120 gave 40.
+    """
+    if n == 1:
+        return 1
+    if now <= 100:
+        return {2: 4, 3: 12}.get(n, 6 * n)
+    if now <= 1000:
+        return {2: 4, 3: 24}.get(n, 10 * n)
+    return {2: 4, 3: 63}.get(n, 61 * n)
+
+
+def plan(now, goal):
+    """Biggest group that doesn't go past the goal: (clicks, ms)."""
+    up, dist = goal > now, abs(goal - now)
+    for n in range(GROUP_MAX, 0, -1):
+        ms = group_ms(now, n, up)
+        if ms is not None and ms <= dist + 0.5:
+            return n, ms
+    return 1, 1
+
+
+class TimeKnob:
+    """Call handle() for each message and tick() every GAP seconds."""
+
+    def __init__(self, send, top):
+        self.send, self.top = send, top
+        self.msb = self.lsb = 0
+        self.has_lsb = False
+        self.pos = self.pending = None
+        self.now = None          # ms rekordbox shows; None = unknown
+        self.goal = None         # ms
+        self.ready = 0.0         # when the next group may go
+        self.push = 0            # groups still to send against an end stop
+
+    def handle(self, m):
+        if m.type == "control_change" and m.channel == KNOB_CH:
+            if m.control == KNOB_MSB:
+                self.msb = m.value
+                if not self.has_lsb:
+                    self.pending = self.msb << 7 | (127 if self.msb == 127 else 0)
+            elif m.control == KNOB_LSB:
+                self.has_lsb, self.lsb = True, m.value
+                self.pending = self.msb << 7 | self.lsb
+        elif (m.type == "note_on" and m.velocity and m.channel == FX_CH
+              and m.note in RESYNC_NOTES):
+            self.now = self.goal = self.pending = None   # hand back to rekordbox
+            self.push = 0
+
+    def read_knob(self):
+        if self.pending is None:
+            return
+        pos, self.pending = self.pending, None
+        if self.pos is None:                # first message: only note the position
+            self.pos = pos
+            return
+        end = pos in (0, 16383) and pos != self.pos
+        if abs(pos - self.pos) < (WAKE if self.now is None else JITTER) and not end:
+            return
+        self.pos = pos
+        ms = BOTTOM_MS + pos / 16383 * (self.top - BOTTOM_MS)
+        self.goal = round(ms) if ms < 1000 else round(ms, -1)   # what rekordbox can show
+
+    def group(self, value, n):
+        for _ in range(n):
+            self.send(value)
+        self.ready = time.monotonic() + SPACE
+
+    def tick(self):
+        """Send at most one group of clicks."""
+        self.read_knob()
+        if self.goal is None or time.monotonic() < self.ready:
+            return
+        if self.now is None:                     # find an end stop first
+            self.now = BOTTOM_MS if self.goal < 1000 else TOP_MS
+            self.push = HOME
+        if self.push:
+            self.group(DOWN if self.now == BOTTOM_MS else UP, GROUP_MAX)
+            self.push -= 1
+        elif abs(self.goal - self.now) >= 0.5:
+            up = self.goal > self.now
+            n, ms = plan(self.now, self.goal)
+            self.group(UP if up else DOWN, n)
+            self.now += ms if up else -ms
+            if abs(self.goal - self.now) < 0.5 and self.goal in (BOTTOM_MS, TOP_MS):
+                self.now = self.goal
+                self.push = SETTLE               # stay lined up with rekordbox
+
+
+def option(name, default):
+    """The number after `name` on the command line, or `default`."""
+    if name not in sys.argv:
+        return default
+    try:
+        return float(sys.argv[sys.argv.index(name) + 1])
+    except (IndexError, ValueError):
+        sys.exit(f"{name} needs a number, for example {name} {default:g}")
+
+
+def find(names, wanted):
+    for n in names:
+        if wanted.lower() in n.lower():
+            return n
+    sys.exit(f"No MIDI port containing '{wanted}'. Found: {names}")
+
+
+def port_check(mido, out, name):
+    """Send 20 messages rekordbox isn't mapped to and count them coming back."""
+    got = 0
+    with mido.open_input(name) as back:
+        time.sleep(0.1)
+        for i in range(20):
+            out.send(mido.Message("control_change", channel=OUT_CH,
+                                  control=OUT_CC + 1, value=i))
+            time.sleep(0.002)
+        end = time.monotonic() + 0.5
+        while time.monotonic() < end and got < 20:
+            got += sum(m.type == "control_change" and m.control == OUT_CC + 1
+                       for m in back.iter_pending())
+            time.sleep(0.005)
+    return got
+
+
+def main():
+    try:
+        import mido
+        # Not pygame: on Apple Silicon its MIDI library sends the first message,
+        # then schedules the rest hours ahead, so rekordbox never gets them.
+        mido.set_backend("mido.backends.rtmidi")
+        inputs, outputs = mido.get_input_names(), mido.get_output_names()
+    except ImportError:
+        sys.exit("Needs the mido and python-rtmidi packages (Python 3.12).")
+    if "--list" in sys.argv:
+        print("Inputs: ", *inputs, sep="\n  ")
+        print("Outputs:", *outputs, sep="\n  ")
+        return
+    global JITTER, WAKE
+    top = option("--max", TOP_MS)
+    if not BOTTOM_MS < top <= TOP_MS:
+        sys.exit(f"--max must be between {BOTTOM_MS} and {TOP_MS}.")
+    JITTER, WAKE = option("--jitter", JITTER), option("--wake", WAKE)
+
+    in_name = find(inputs, IN_PORT)
+    out = mido.open_output(find(outputs, OUT_PORT))
+    got = port_check(mido, out, find(inputs, OUT_PORT))
+    print(f"{OUT_PORT} port check: {got} of 20 messages got through")
+    if got < 20:
+        sys.exit("Messages are being lost before they reach rekordbox.")
+
+    def send(value):
+        out.send(mido.Message("control_change", channel=OUT_CH,
+                              control=OUT_CC, value=value))
+
+    try:
+        knob = TimeKnob(send, top)
+        print(f"\nRunning: {BOTTOM_MS} to {top:.0f} ms, jitter {JITTER:g}, wake {WAKE:g}."
+              " Turn SAMPLER VOL. Ctrl+C to stop.")
+        shown = None
+        with mido.open_input(in_name) as port:
+            while True:
+                for m in port.iter_pending():
+                    knob.handle(m)
+                knob.tick()
+                if knob.now is not None and not knob.push and knob.now != shown:
+                    shown = knob.now
+                    print(f"\rTIME {shown:5.0f} ms ", end="", flush=True)
+                time.sleep(GAP)
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    finally:
+        out.close()
+
+
+if __name__ == "__main__":
+    main()
