@@ -5,12 +5,25 @@ be changed in beat steps (1/2, 3/4, 1 ...) with the BEAT ◀ ▶ buttons. TimeKn
 turns the DDJ-1000's **SAMPLER VOL** knob into a TIME knob that sets the Beat FX
 time in milliseconds:
 
-- fully left = **10 ms** (rekordbox's minimum)
+- fully left = **1 ms** (rekordbox's own minimum is 10 ms, see below)
 - fully right = **4 s** (rekordbox's maximum), or a lower ceiling you choose
 - evenly in between, and the same knob position always gives the same time
 
-It's a small Python script that runs next to rekordbox. Tested with rekordbox 7
-on macOS.
+It's a small Python script that runs next to rekordbox. Tested with rekordbox
+7.3.0 on macOS (Apple Silicon).
+
+## Below 10 ms
+
+rekordbox won't set Beat FX time below 10 ms. While TimeKnob runs, it lowers that
+floor to 1 ms inside the running rekordbox using [Frida](https://frida.re). It
+only changes rekordbox's memory, never its files, and applies it again each time
+rekordbox starts. Quit TimeKnob and restart rekordbox and everything is back to
+normal. If it can't do this, the knob works from 10 ms, and the terminal says
+why. How it was found, and what it changes, is in
+[`rekordbox-1ms/NOTES.md`](rekordbox-1ms/NOTES.md).
+
+This needs a Mac where Frida can attach to rekordbox. Here, System Integrity
+Protection is off, and Frida attached without root.
 
 ## Setup (macOS)
 
@@ -44,17 +57,19 @@ to open the MIDI settings window.
 
 To control FX2 instead, pick **FX2 Adjust Time**.
 
-### 3. Install Python's MIDI libraries and run
+### 3. Install the Python packages and run
 
-The script needs two Python packages: `mido` and `python-rtmidi`. The easiest
-way is [uv](https://docs.astral.sh/uv/), which fetches them for you each run:
+The script needs three Python packages: `mido` and `python-rtmidi` for MIDI, and
+`frida` for the 1 ms floor. The easiest way is
+[uv](https://docs.astral.sh/uv/), which fetches them for you:
 
 ```
-uv run --no-project --python 3.12 --with mido --with python-rtmidi ddj1000_time_knob.py
+uv run --no-project --python 3.12 --with mido --with python-rtmidi --with frida==17.32.3 ddj1000_time_knob.py
 ```
 
-Or install them once with `pip3 install mido python-rtmidi` and run
-`python3 ddj1000_time_knob.py`. That way hasn't been tested yet.
+Or install them once with `pip3 install mido python-rtmidi frida==17.32.3` and
+run `python3 ddj1000_time_knob.py`. That way hasn't been tested yet. Without
+`frida` the script still runs, with a 10 ms floor.
 
 Python is pinned to 3.12 because python-rtmidi was reported to have no macOS
 build for 3.13. That hasn't been checked again. The script needs nothing newer
@@ -65,7 +80,9 @@ Start rekordbox, connect the DDJ-1000, then start the script. You should see:
 ```
 TimeKnob port check: 20 of 20 messages got through
 
-Running: 10 to 4000 ms, jitter 4, wake 80. Turn SAMPLER VOL. Ctrl+C to stop.
+Running: up to 4000 ms, jitter 4, wake 80. Turn SAMPLER VOL. Ctrl+C to stop.
+
+rekordbox: 1 ms floor on (26 FX limits)
 ```
 
 Leave it running while you play. Ctrl+C stops it.
@@ -88,10 +105,11 @@ Leave it running while you play. Ctrl+C stops it.
 ## A range for each effect
 
 The knob's range follows the BEAT FX SELECT knob. With **ECHO** selected the
-knob covers 10–50 ms, and every other effect uses the full 10 ms – 4 s (or
-`--max`). The script prints the effect and its range each time you change it.
-Turn BEAT FX SELECT once after starting the script so it knows which effect is
-selected.
+knob covers 1–50 ms, and every other effect uses the full 1 ms – 4 s (or
+`--max`). Without the 1 ms floor, both start at 10 ms. The script prints the
+effect and its range each time you change it. It reads the selected effect from
+rekordbox at startup. Without Frida it can't, so turn BEAT FX SELECT once after
+starting.
 
 To change a range, edit `FX_TOP` near the top of `ddj1000_time_knob.py`. It is
 keyed by the MIDI note of the BEAT FX SELECT position: `0x20` is position 1

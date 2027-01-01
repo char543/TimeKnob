@@ -1,0 +1,18 @@
+[
+ {
+  "type": "breakpoint",
+  "before": 89,
+  "pc": "0x106aff2bc rekordbox+0x28cb2bc LinearParameter::setParameter(float)",
+  "lr": "0x106bd4738 rekordbox+0x29a0738 RekordboxDJMultiFxLayer::applySpecialCycleTimeMs(double)",
+  "bt": [
+   "0x106bd4738 rekordbox+0x29a0738 RekordboxDJMultiFxLayer::applySpecialCycleTimeMs(double)",
+   "0x106bd4738 rekordbox+0x29a0738 RekordboxDJMultiFxLayer::applySpecialCycleTimeMs(double)",
+   "0x106bd4558 rekordbox+0x29a0558 RekordboxDJMultiFxLayer::setEffectTimeMs(int)",
+   "0x106c14874 rekordbox+0x29e0874 AbstractFxUnit::setEffectTimeMs(int, int, int)",
+   "0x106bd8df8 rekordbox+0x29a4df8 RekordboxMultiFxUnitContainer::setEffectTimeMs(int, int, int)",
+   "0x105acdbf4 rekordbox+0x1899bf4 effectGui::RbxMultiFxUnitPanel::timerCallback(int)",
+   "0x1068742b0 rekordbox+0x26402b0 juce::Timer::TimerThread::callTimers()",
+   "0x106874170 rekordbox+0x2640170 juce::Timer::TimerThread::CallTimersMessage::messageCallback()"
+  ]
+ }
+]

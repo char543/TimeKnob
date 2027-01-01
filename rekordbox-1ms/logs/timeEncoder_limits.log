@@ -1,0 +1,27 @@
+hook in place
+60 encoder calls
+{'obj': '0xb8d9c65d0', 'delta': -32, 'min': 10, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c60d0', 'delta': -32, 'min': 10, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c7340', 'delta': -32, 'min': 10, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c65d0', 'delta': -32, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c60d0', 'delta': -32, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c7340', 'delta': -32, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c65d0', 'delta': -32, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c60d0', 'delta': -32, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c7340', 'delta': -32, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c65d0', 'delta': -32, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c60d0', 'delta': -32, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c7340', 'delta': -32, 'min': 1, 'max': 4000, 'minNow': 1}
+...
+{'obj': '0xb8d9c7340', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c60d0', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c65d0', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c7340', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c60d0', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c65d0', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c7340', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c60d0', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c65d0', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c7340', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c60d0', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}
+{'obj': '0xb8d9c65d0', 'delta': -1, 'min': 1, 'max': 4000, 'minNow': 1}

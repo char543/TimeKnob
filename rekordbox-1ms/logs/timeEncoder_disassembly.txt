@@ -1,0 +1,175 @@
+
+/private/tmp/claude-501/-Users-bojo-RE-DDJ1000-Mods/053ae46a-fd7c-4cb5-a02f-c1593f1536a8/scratchpad/re/../rb/rekordbox_arm64:	file format mach-o arm64
+
+Disassembly of section __TEXT,__text:
+
+0000000100927390 <effectGui::FxBeatParameter::timeEncoder(int, double)>:
+100927390:     	sub	sp, sp, #0x40
+100927394:     	stp	d9, d8, [sp, #0x10]
+100927398:     	stp	x20, x19, [sp, #0x20]
+10092739c:     	stp	x29, x30, [sp, #0x30]
+1009273a0:     	add	x29, sp, #0x30
+1009273a4:     	ldr	w8, [x0]
+1009273a8:     	cbz	w8, 0x100927620 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x290>
+1009273ac:     	mov	x20, x1
+1009273b0:     	mov	x19, x0
+1009273b4:     	tbnz	w8, #0x0, 0x1009273d8 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x48>
+1009273b8:     	tbnz	w8, #0x1, 0x1009273fc <effectGui::FxBeatParameter::timeEncoder(int, double)+0x6c>
+1009273bc:     	mov	w8, #0x1f4              ; =500
+1009273c0:     	cmp	w8, #0x0
+1009273c4:     	cneg	w9, w8, mi
+1009273c8:     	mov	w10, #0x2711            ; =10001
+1009273cc:     	cmp	w9, w10
+1009273d0:     	b.hs	0x1009274d0 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x140>
+1009273d4:     	b	0x100927514 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x184>
+1009273d8:     	ldr	w8, [x19, #0x4]
+1009273dc:     	cbz	w8, 0x10092740c <effectGui::FxBeatParameter::timeEncoder(int, double)+0x7c>
+1009273e0:     	ldr	w8, [x19, #0x2c]
+1009273e4:     	cmp	w8, #0x0
+1009273e8:     	cneg	w9, w8, mi
+1009273ec:     	mov	w10, #0x2711            ; =10001
+1009273f0:     	cmp	w9, w10
+1009273f4:     	b.hs	0x1009274d0 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x140>
+1009273f8:     	b	0x100927514 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x184>
+1009273fc:     	ldr	w8, [x19, #0x4]
+100927400:     	cbz	w8, 0x1009274a0 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x110>
+100927404:     	add	x8, x19, #0x2c
+100927408:     	b	0x1009274b8 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x128>
+10092740c:     	fmov	d8, d0
+100927410:     	ldrsw	x8, [x19, #0x28]
+100927414:     	ldr	w9, [x19, #0x14]
+100927418:     	cmp	w8, w9
+10092741c:     	b.hs	0x100927448 <effectGui::FxBeatParameter::timeEncoder(int, double)+0xb8>
+100927420:     	ldr	w10, [x19, #0x24]
+100927424:     	cmp	w9, w10
+100927428:     	b.ne	0x100927448 <effectGui::FxBeatParameter::timeEncoder(int, double)+0xb8>
+10092742c:     	ldr	x9, [x19, #0x8]
+100927430:     	lsl	x8, x8, #2
+100927434:     	ldr	w1, [x9, x8]
+100927438:     	ldr	x9, [x19, #0x18]
+10092743c:     	ldr	w2, [x9, x8]
+100927440:     	add	x0, sp, #0x8
+100927444:     	b	0x100927454 <effectGui::FxBeatParameter::timeEncoder(int, double)+0xc4>
+100927448:     	add	x0, sp, #0x8
+10092744c:     	mov	w1, #0x1                ; =1
+100927450:     	mov	w2, #0x1                ; =1
+100927454:     	bl	0x1028d2314 <EffectBeat::EffectBeat(int, int)>
+100927458:     	ldp	s0, s1, [sp, #0x8]
+10092745c:     	sshll.2d	v0, v0, #0x0
+100927460:     	scvtf	d0, d0
+100927464:     	mov	x8, #0x4c0000000000     ; =83562883710976
+100927468:     	movk	x8, #0x40ed, lsl #48
+10092746c:     	fmov	d2, x8
+100927470:     	fmul	d0, d0, d2
+100927474:     	sshll.2d	v1, v1, #0x0
+100927478:     	scvtf	d1, d1
+10092747c:     	fmul	d1, d1, d8
+100927480:     	fdiv	d0, d0, d1
+100927484:     	fcvtzs	w8, d0
+100927488:     	cmp	w8, #0x0
+10092748c:     	cneg	w9, w8, mi
+100927490:     	mov	w10, #0x2711            ; =10001
+100927494:     	cmp	w9, w10
+100927498:     	b.hs	0x1009274d0 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x140>
+10092749c:     	b	0x100927514 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x184>
+1009274a0:     	ldrsw	x8, [x19, #0x28]
+1009274a4:     	ldr	w9, [x19, #0x14]
+1009274a8:     	cmp	w8, w9
+1009274ac:     	b.hs	0x1009274fc <effectGui::FxBeatParameter::timeEncoder(int, double)+0x16c>
+1009274b0:     	ldr	x9, [x19, #0x8]
+1009274b4:     	add	x8, x9, x8, lsl #2
+1009274b8:     	ldr	w8, [x8]
+1009274bc:     	cmp	w8, #0x0
+1009274c0:     	cneg	w9, w8, mi
+1009274c4:     	mov	w10, #0x2711            ; =10001
+1009274c8:     	cmp	w9, w10
+1009274cc:     	b.lo	0x100927514 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x184>
+1009274d0:     	cmp	w20, #0x0
+1009274d4:     	cneg	w9, w20, mi
+1009274d8:     	lsl	w10, w20, #1
+1009274dc:     	mov	w11, #0x29              ; =41
+1009274e0:     	mul	w11, w20, w11
+1009274e4:     	cmp	w9, #0x3
+1009274e8:     	csel	w11, w20, w11, ne
+1009274ec:     	cmp	w9, #0x2
+1009274f0:     	csel	w10, w10, w11, eq
+1009274f4:     	mov	w11, #0x65              ; =101
+1009274f8:     	b	0x100927544 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x1b4>
+1009274fc:     	mov	w8, #0x1                ; =1
+100927500:     	cmp	w8, #0x0
+100927504:     	cneg	w9, w8, mi
+100927508:     	mov	w10, #0x2711            ; =10001
+10092750c:     	cmp	w9, w10
+100927510:     	b.hs	0x1009274d0 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x140>
+100927514:     	cmp	w9, #0x3e9
+100927518:     	b.lo	0x100927578 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x1e8>
+10092751c:     	cmp	w20, #0x0
+100927520:     	cneg	w9, w20, mi
+100927524:     	lsl	w10, w20, #1
+100927528:     	mov	w11, #0x15              ; =21
+10092752c:     	mul	w11, w20, w11
+100927530:     	cmp	w9, #0x3
+100927534:     	csel	w11, w20, w11, ne
+100927538:     	cmp	w9, #0x2
+10092753c:     	csel	w10, w10, w11, eq
+100927540:     	mov	w11, #0x3d              ; =61
+100927544:     	mul	w11, w20, w11
+100927548:     	cmp	w9, #0x4
+10092754c:     	csel	w9, w10, w11, lo
+100927550:     	add	w9, w9, w8
+100927554:     	ldr	w8, [x19]
+100927558:     	ldr	w10, [x19, #0x30]
+10092755c:     	tbnz	w8, #0x10, 0x1009275e4 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x254>
+100927560:     	ldr	w11, [x19, #0x34]
+100927564:     	cmp	w11, w9
+100927568:     	csel	w11, w11, w9, lt
+10092756c:     	cmp	w9, w10
+100927570:     	csel	w9, w10, w11, lt
+100927574:     	b	0x1009275f8 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x268>
+100927578:     	cmp	w20, #0x0
+10092757c:     	cneg	w10, w20, mi
+100927580:     	lsl	w11, w20, #1
+100927584:     	lsl	w12, w20, #2
+100927588:     	cmp	w10, #0x3
+10092758c:     	csel	w12, w20, w12, ne
+100927590:     	cmp	w10, #0x2
+100927594:     	csel	w12, w11, w12, eq
+100927598:     	add	w13, w20, w20, lsl #1
+10092759c:     	lsl	w13, w13, #1
+1009275a0:     	cmp	w10, #0x4
+1009275a4:     	csel	w12, w12, w13, lo
+1009275a8:     	lsl	w13, w20, #3
+1009275ac:     	cmp	w10, #0x3
+1009275b0:     	csel	w13, w20, w13, ne
+1009275b4:     	cmp	w10, #0x2
+1009275b8:     	csel	w11, w11, w13, eq
+1009275bc:     	add	w13, w20, w20, lsl #2
+1009275c0:     	lsl	w13, w13, #1
+1009275c4:     	cmp	w10, #0x4
+1009275c8:     	csel	w10, w11, w13, lo
+1009275cc:     	cmp	w9, #0x65
+1009275d0:     	csel	w9, w12, w10, lo
+1009275d4:     	add	w9, w9, w8
+1009275d8:     	ldr	w8, [x19]
+1009275dc:     	ldr	w10, [x19, #0x30]
+1009275e0:     	tbz	w8, #0x10, 0x100927560 <effectGui::FxBeatParameter::timeEncoder(int, double)+0x1d0>
+1009275e4:     	ldr	w11, [x19, #0x34]
+1009275e8:     	cmp	w9, w11
+1009275ec:     	csel	w12, w10, w9, gt
+1009275f0:     	cmp	w9, w10
+1009275f4:     	csel	w9, w11, w12, lt
+1009275f8:     	cmp	w9, #0x0
+1009275fc:     	cset	w10, eq
+100927600:     	cmp	w20, #0x1
+100927604:     	mov	w11, #-0x1              ; =-1
+100927608:     	cneg	w11, w11, ge
+10092760c:     	tst	w10, w8, lsr #17
+100927610:     	csel	w8, w11, w9, ne
+100927614:     	str	w8, [x19, #0x2c]
+100927618:     	mov	w8, #0x1                ; =1
+10092761c:     	str	w8, [x19, #0x4]
+100927620:     	ldp	x29, x30, [sp, #0x30]
+100927624:     	ldp	x20, x19, [sp, #0x20]
+100927628:     	ldp	d9, d8, [sp, #0x10]
+10092762c:     	add	sp, sp, #0x40
+100927630:     	ret
