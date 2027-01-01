@@ -61,6 +61,19 @@ The time is passed as a whole number of ms. Single-FX mode has its own layer,
 `RekordboxDJSingleFxLayer::setEffectTimeMs` at `+0x29ae71c`, which hasn't been
 traced yet.
 
+## Setting the time exactly
+
+`timeEncoder` ends with `str w8, [x19, #0x2c]` (the new time) and
+`str 1, [x19, #0x4]` (time mode). Overwriting `+0x2c` in an `onLeave` hook
+sets the time exactly, whatever the click's delta was. Tested: one click each
+gave the effect exactly 237, 3333 and 3 ms. The click goes to all three slot
+objects of FX1.
+
+If FX1 is in beat mode, the first click only switches it to ms mode and the
+written value doesn't stick. The script sends one extra click after each hand
+back (startup, BEAT, FX SELECT) for that. TimeKnob applies the target only to
+the calls within 100 ms of `setTime()`, so other units' encoders aren't touched.
+
 ## Which effect FX1 has
 
 `effectGui::RbxMultiFxUnitPanel::getFxIndex(int slot) const` returns the

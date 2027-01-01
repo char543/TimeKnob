@@ -89,49 +89,71 @@ Leave it running while you play. Ctrl+C stops it.
 
 ## Using it
 
-- **First turn:** give the knob a clear turn. The script then runs the time to
-  one end once to line itself up with rekordbox, and from then on the time
-  follows the knob.
+- **First turn:** give the knob a clear turn, and from then on the time follows
+  the knob.
 - **BEAT ◀ ▶, SHIFT + BEAT ◀ ▶ and FX SELECT** still work as normal and take
   control back to beat steps. Your next knob turn takes over again.
-- **Turning the knob fully to either end** lines the script up with rekordbox
-  again.
-- The script can't read rekordbox's time. It counts what it has sent. If you
-  change the time another way, such as with the mouse, turn the knob to either
-  end to line it up again.
-- Above 1 s rekordbox only shows 0.01 s steps, so up there the time moves in
-  10 ms steps.
+- With Frida, every knob movement sets the exact time in rekordbox, in 1 ms
+  steps across the whole range. Above 1 s the display rounds to 0.01 s, but the
+  effect uses the exact time.
+- The script reads the selected effect from rekordbox and prints its range and
+  curve whenever it changes, e.g. `ECHO: 1 to 50 ms, curve 1`. Without Frida,
+  turn BEAT FX SELECT once after starting so it knows the effect.
 
-## A range for each effect
+Without Frida, the script steers rekordbox with counted clicks instead:
 
-The knob's range follows the BEAT FX SELECT knob. With **ECHO** selected the
-knob covers 1–50 ms, and every other effect uses the full 1 ms – 4 s (or
-`--max`). Without the 1 ms floor, both start at 10 ms. The script prints the
-effect and its range each time you change it. It reads the selected effect from
-rekordbox at startup. Without Frida it can't, so turn BEAT FX SELECT once after
-starting.
+- The first turn runs the time to one end once to line up with rekordbox, and
+  turning the knob fully to either end lines it up again.
+- It can't read rekordbox's time, only count what it has sent. If you change
+  the time another way, such as with the mouse, turn the knob to either end.
+- Above 1 s the time moves in 10 ms steps.
 
-To change a range, edit `FX_TOP` near the top of `ddj1000_time_knob.py`. It is
-keyed by the MIDI note of the BEAT FX SELECT position: `0x20` is position 1
-(LOW CUT ECHO), `0x21` ECHO, `0x22` MT DELAY, `0x23` SPIRAL, up to `0x2D` for
-position 14.
+## Settings
 
-## Options
+Every setting has a default, and by default the knob is even (linear) for every
+effect.
 
-```
---max 1000    ceiling at 1000 ms instead of 4 s (above 10, up to 4000)
---list        show the MIDI ports the script can see
---learn       ping rekordbox for 20 s so its MIDI LEARN can pick up the code
-```
+### Command-line options
 
-Two more exist for fine-tuning how the knob responds. The defaults work, so
-leave them unless the knob feels wrong:
+| Option | Default | What it does |
+|---|---|---|
+| `--max N` | 4000 | Ceiling in ms for effects without their own (above 10, up to 4000) |
+| `--curve N` | 1 | Curve for effects without their own (see Curve below) |
+| `--wake N` | 80 | How far the knob must turn, out of 16383, before the script takes control (at startup and after BEAT ◀ ▶ or FX SELECT) |
+| `--jitter N` | 4 | Smallest knob movement it reacts to after that, out of 16383 |
+| `--list` | | Show the MIDI ports, then exit |
+| `--learn` | | Ping rekordbox for 20 s so its MIDI LEARN can pick up the code, then exit |
 
-```
---wake 80     how far the knob must turn before the script takes control
-              (at startup and after BEAT ◀ ▶ / FX SELECT), out of 16383
---jitter 4    smallest knob movement it reacts to after that, out of 16383
-```
+For example: `ddj1000_time_knob.py --max 1000 --curve 2`
+
+### Per effect
+
+The range and curve follow the BEAT FX SELECT knob. Set them per effect at the
+top of `ddj1000_time_knob.py`:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `FX_TOP` | `{0x21: 50}` | Ceiling in ms per effect: ECHO 50 ms. Others use `--max` |
+| `FX_CURVE` | `{0x21: 1}` | Curve per effect: ECHO even. Others use `--curve` |
+
+Effects are keyed by the MIDI note of their BEAT FX SELECT position: `0x20` is
+position 1 (LOW CUT ECHO), `0x21` ECHO, `0x22` MT DELAY, `0x23` SPIRAL, up to
+`0x2D` for position 14. The floor is 1 ms for every effect (10 ms without Frida).
+
+### Curve
+
+`time = floor + (ceiling − floor) × position ^ curve`, where position runs from
+0 (fully left) to 1 (fully right).
+
+| Curve | Shape | ECHO (1–50 ms) at 25% / 50% / 75% of the knob |
+|---|---|---|
+| 1 | straight line, even (the default) | 13 / 26 / 38 ms |
+| 2 | slow start, steep finish ("exponential") | 4 / 13 / 29 ms |
+| 3 | the same, bent more strongly | 2 / 7 / 22 ms |
+| 0.5 | steep start, slow finish ("logarithmic") | 26 / 36 / 43 ms |
+
+Any value above 0 works, including values in between such as 1.5. Above 1
+gives more of the knob to short times, and below 1 gives more to long times.
 
 ## Troubleshooting
 
@@ -171,14 +193,18 @@ clicks, so it lands exactly. The longest move takes about a third of a second.
 rekordbox's mapping options for Rotary (`Fast`, `Value=130`) were tried and
 don't change the speed-up.
 
+With Frida, none of that is needed. rekordbox's FX panel turns each click into
+a new time in one function and stores the result. The script writes the exact
+time there as the function returns, so a single click sets any time directly.
+Click groups and end stops are only used without Frida.
+
 ## Windows (untested)
 
 The same script should work on Windows with `mido` and `python-rtmidi`, but it
 hasn't been tried. Two things differ:
 
 - IAC is macOS only. Use a virtual MIDI port app such as loopMIDI, with a port
-  whose name contains `TimeKnob`, and name the rekordbox mapping file after that
-  port.
+  whose name contains `TimeKnob`, and map it in rekordbox as in step 2.
 - Windows' classic MIDI system usually lets only one app open a device at a
   time. If so, the script and rekordbox can't both read the DDJ-1000. Check this
   first.

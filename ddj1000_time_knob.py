@@ -7,7 +7,9 @@ right = 4 s (the ceiling) or --max, evenly in between.
 
 rekordbox stops at 10 ms. While this runs, it uses Frida to lower that floor to
 1 ms inside the running rekordbox, in memory only, and applies it again whenever
-rekordbox restarts. Without Frida the floor stays at 10 ms. See rekordbox-1ms/.
+rekordbox restarts. It also sets each time exactly, from one click. Without Frida
+the floor stays at 10 ms, and the clicks below steer rekordbox instead. See
+rekordbox-1ms/.
 
 rekordbox's FX1 Adjust Time speeds up clicks that arrive less than 10 ms apart,
 so the ms a click is worth depends on how fast they come. This script sends
@@ -18,6 +20,7 @@ of the time in ms. A single click is always exactly 1 ms.
     ddj1000_time_knob.py --max 1000   ceiling at 1000 ms instead of 4 s
     ddj1000_time_knob.py --jitter 4   ignore movements smaller than this (of 16383)
     ddj1000_time_knob.py --wake 80    movement needed to take over (of 16383)
+    ddj1000_time_knob.py --curve 1    knob curve for effects without their own
     ddj1000_time_knob.py --list       show the MIDI ports
     ddj1000_time_knob.py --learn      ping rekordbox for 20 s so its MIDI LEARN
                                       can pick up the TimeKnob code
@@ -40,6 +43,10 @@ RESYNC_NOTES = {0x4A, 0x4B, 0x66, 0x6B} | set(FX_SELECT)
 FX_NAMES = {0x20: "LOW CUT ECHO", 0x21: "ECHO", 0x22: "MT DELAY", 0x23: "SPIRAL"}
 # Knob ceiling in ms per position. The rest use 4 s, or --max
 FX_TOP = {0x21: 50}
+# Knob curve per position: 1 = evenly spread, higher = more travel for short
+# times (time = floor + range * position ** curve). The rest use --curve
+FX_CURVE = {0x21: 1}
+CURVE = 1
 # rekordbox's own effect index for each BEAT FX SELECT position (measured)
 RB_FX_INDEX = {21: 0x20, 1: 0x21, 5: 0x22, 2: 0x23, 3: 0x24, 8: 0x25, 18: 0x26,
                11: 0x27, 12: 0x28, 17: 0x29, 13: 0x2A, 14: 0x2B, 19: 0x2C, 20: 0x2D}
@@ -48,6 +55,7 @@ UP, DOWN = 1, 63                                 # one click each way in rekordb
 GAP = 0.001                                      # main loop period, seconds
 SPACE = 0.015                                    # seconds between groups (under 10 ms
                                                  # and rekordbox merges them)
+DIRECT_SPACE = 0.005                             # seconds between exact settings
 GROUP_MAX = 32                                   # biggest group measured
 HOME = 10                                        # groups that reach an end stop from anywhere
 SETTLE = 2                                       # extra groups against an end stop
@@ -76,17 +84,26 @@ const encoder = m.findSymbolByName("_ZN9effectGui15FxBeatParameter11timeEncoderE
 const vtable = m.enumerateSymbols().find(s => s.name === "_ZTV15LinearParameter");
 if (encoder === null || vtable === undefined) throw new Error("not a rekordbox this knows");
 
-// The FX panel's encoder limits: ints at +0x30 (min) and +0x34 (max)
+// The FX panel's encoder limits are ints at +0x30 (min) and +0x34 (max). The
+// encoder stores its result at +0x2c, so writing the target there as it returns
+// sets the time exactly, from one click. The target only applies to the clicks
+// TimeKnob sends right after setTime().
+let target = -1, until = 0;
 Interceptor.attach(encoder, {
   onEnter(args) {
-    const min = args[0].add(0x30);
-    if (min.readS32() === 10 && args[0].add(0x34).readS32() === 4000) min.writeS32(1);
+    this.p = args[0];
+    const min = this.p.add(0x30);
+    if (min.readS32() === 10 && this.p.add(0x34).readS32() === 4000) min.writeS32(1);
+  },
+  onLeave() {
+    if (target >= 0 && Date.now() < until) this.p.add(0x2c).writeS32(target);
   },
 });
 
 // Each effect's own limits: floats at +0x70 (min) and +0x78 (max) of every
 // LinearParameter, found by its vtable pointer. Set once at startup.
 rpc.exports = {
+  setTime(ms) { target = ms; until = Date.now() + 100; },
   sweep() {
     const vptr = Memory.alloc(8).writePointer(vtable.address.add(16));
     const hex = Array.from(new Uint8Array(vptr.readByteArray(8)))
@@ -143,7 +160,15 @@ class Floor:
         self.active = False
         self.note = "starting"
         self.fx = None           # FX1's effect as rekordbox reports it (a FX SELECT note)
+        self.api = None
         threading.Thread(target=self.run, daemon=True).start()
+
+    def set_time(self, ms):
+        """The next clicks set FX1's time to exactly this."""
+        try:
+            self.api.set_time(ms)
+        except Exception:
+            pass                 # rekordbox went away; run() notices
 
     def message(self, message, data):
         if message["type"] == "send" and "fx" in message["payload"]:
@@ -167,6 +192,7 @@ class Floor:
                 while not low and not lost.wait(10):    # effects not set up yet
                     low = script.exports_sync.sweep()
                 if low:
+                    self.api = script.exports_sync
                     self.active, self.note = True, f"1 ms floor on ({low} FX limits)"
                     lost.wait()
                 self.active, self.note = False, "rekordbox closed, waiting for it"
@@ -180,8 +206,9 @@ class Floor:
 class TimeKnob:
     """Call handle() for each message and tick() every GAP seconds."""
 
-    def __init__(self, send, top):
+    def __init__(self, send, top, curve):
         self.send, self.top, self.default_top = send, top, top
+        self.curve, self.default_curve = curve, curve
         self.bottom = BOTTOM_MS
         self.fx = None           # BEAT FX SELECT position; None until it moves
         self.msb = self.lsb = 0
@@ -191,6 +218,8 @@ class TimeKnob:
         self.goal = None         # ms
         self.ready = 0.0         # when the next group may go
         self.push = 0            # groups still to send against an end stop
+        self.direct = None       # set_time() while rekordbox is patched, else None
+        self.primed = False      # rekordbox is in ms mode (after one click)
 
     def handle(self, m):
         if m.type == "control_change" and m.channel == KNOB_CH:
@@ -206,14 +235,15 @@ class TimeKnob:
             if m.note in FX_SELECT:
                 self.select(m.note)
             self.now = self.goal = self.pending = None   # hand back to rekordbox
-            self.push = 0
+            self.push, self.primed = 0, False
 
     def select(self, note):
         """The effect at this BEAT FX SELECT position is now selected."""
         self.fx = note
         self.top = FX_TOP.get(note, self.default_top)
+        self.curve = FX_CURVE.get(note, self.default_curve)
         self.now = self.goal = None              # its time is rekordbox's again
-        self.push = 0
+        self.push, self.primed = 0, False
 
     def read_knob(self):
         if self.pending is None:
@@ -226,8 +256,11 @@ class TimeKnob:
         if abs(pos - self.pos) < (WAKE if self.now is None else JITTER) and not end:
             return
         self.pos = pos
-        ms = self.bottom + pos / 16383 * (self.top - self.bottom)
-        self.goal = round(ms) if ms < 1000 else round(ms, -1)   # what rekordbox can show
+        ms = self.bottom + (pos / 16383) ** self.curve * (self.top - self.bottom)
+        if self.direct or ms < 1000:
+            self.goal = round(ms)
+        else:
+            self.goal = round(ms, -1)            # clicks: what rekordbox can show
 
     def group(self, value, n):
         for _ in range(n):
@@ -238,6 +271,15 @@ class TimeKnob:
         """Send at most one group of clicks."""
         self.read_knob()
         if self.goal is None or time.monotonic() < self.ready:
+            return
+        if self.direct:                          # patched rekordbox: one exact click
+            if self.goal != self.now:
+                self.direct(self.goal)
+                self.send(UP)
+                self.ready = time.monotonic() + DIRECT_SPACE
+                if self.primed:                  # the first click may only leave beat mode
+                    self.now = self.goal
+                self.primed = True
             return
         if self.now is None:                     # find an end stop first
             self.now = self.bottom if self.goal < 1000 else TOP_MS
@@ -307,6 +349,9 @@ def main():
     if not BOTTOM_MS < top <= TOP_MS:
         sys.exit(f"--max must be between {BOTTOM_MS} and {TOP_MS}.")
     JITTER, WAKE = option("--jitter", JITTER), option("--wake", WAKE)
+    curve = option("--curve", CURVE)
+    if curve <= 0:
+        sys.exit("--curve must be above 0 (1 = evenly spread).")
 
     in_name = find(inputs, IN_PORT)
     out = mido.open_output(find(outputs, OUT_PORT))
@@ -337,7 +382,7 @@ def main():
         return
 
     try:
-        knob = TimeKnob(send, top)
+        knob = TimeKnob(send, top, curve)
         floor = Floor()
         print(f"\nRunning: up to {top:.0f} ms, jitter {JITTER:g}, wake {WAKE:g}."
               " Turn SAMPLER VOL. Ctrl+C to stop.")
@@ -356,10 +401,12 @@ def main():
                     bottom = LOW_MS if floor.active else BOTTOM_MS
                     if bottom != knob.bottom:
                         knob.bottom, knob.now = bottom, None   # line up again on the next turn
+                        knob.direct = floor.set_time if floor.active else None
+                        knob.primed = False
                 if knob.fx != fx:
                     fx = knob.fx
                     name = FX_NAMES.get(fx, f"BEAT FX {fx - 0x1F}")
-                    print(f"\n{name}: {knob.bottom} to {knob.top:.0f} ms")
+                    print(f"\n{name}: {knob.bottom} to {knob.top:.0f} ms, curve {knob.curve:g}")
                 knob.tick()
                 if knob.now is not None and not knob.push and knob.now != shown:
                     shown = knob.now
